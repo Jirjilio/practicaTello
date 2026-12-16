@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: Tello Mission Control Hub API
+  description: |
+    API REST de solo lectura para supervisar el estado del broker, la cola de
+    pilotos, el historial de ordenes y la ultima telemetria del Tello.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Broker local
+tags:
+  - name: Queue
+    description: Estado de la cola FIFO y del piloto activo
+  - name: History
+    description: Historial de ordenes y eventos de control
+  - name: Telemetry
+    description: Ultima telemetria recibida por UDP
+
+paths:
+  /api/v1/queue:
+    get:
+      tags: [Queue]
+      summary: Estado actual de la cola
+      operationId: getQueue
+      responses:
+        '200':
+          description: Cola actual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueSnapshot'
+        '500':
+          description: Error interno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/history:
+    get:
+      tags: [History]
+      summary: Historial cronologico de ordenes
+      operationId: getHistory
+      responses:
+        '200':
+          description: Lista de eventos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistoryEntry'
+        '500':
+          description: Error interno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/telemetry:
+    get:
+      tags: [Telemetry]
+      summary: Ultima telemetria conocida
+      operationId: getTelemetry
+      responses:
+        '200':
+          description: Telemetria actual o un objeto vacio si aun no hay datos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Telemetry'
+        '500':
+          description: Error interno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    ActivePilot:
+      type: object
+      required: [username, clientId, expiresAt]
+      properties:
+        username:
+          type: string
+          example: pilot
+        clientId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+
+    WaitingClient:
+      type: object
+      required: [username, clientId]
+      properties:
+        username:
+          type: string
+          example: observer
+        clientId:
+          type: string
+          format: uuid
+
+    QueueSnapshot:
+      type: object
+      required: [active, waiting, timeoutSeconds]
+      properties:
+        active:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ActivePilot'
+        waiting:
+          type: array
+          items:
+            $ref: '#/components/schemas/WaitingClient'
+        timeoutSeconds:
+          type: integer
+          format: int64
+          example: 60
+
+    HistoryEntry:
+      type: object
+      required: [timestamp, username, clientId, command, accepted, detail]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        username:
+          type: string
+          example: pilot
+        clientId:
+          type: string
+          format: uuid
+        command:
+          type: string
+          example: forward 50
+        accepted:
+          type: boolean
+          example: true
+        detail:
+          type: string
+          example: ok
+
+    Telemetry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        battery:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100
+          example: 87
+        heightCm:
+          type: integer
+          nullable: true
+          example: 50
+        temperatureC:
+          type: number
+          format: double
+          nullable: true
+          example: 61.0
+        speed:
+          type: number
+          format: double
+          nullable: true
+          example: 47.5
+        raw:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: internal_error
